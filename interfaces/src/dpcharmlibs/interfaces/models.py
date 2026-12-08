@@ -195,7 +195,12 @@ class BaseCommonModel(BaseModel):
             logger.debug("No secret parsing as we're lacking context here.")
             return self
         repository: AbstractRepository = info.context.get('repository')
+
         short_uuid = self.short_uuid
+        # Backward compatibility for v0 regarding secrets.
+        if info.context.get('version') == 'v0':
+            short_uuid = None
+
         hybrid_fields = [s.replace('-', '_') for s in CROSS_MODEL_RELATION_CONSUMER_SECRETS]
 
         for field, field_info in self.__pydantic_fields__.items():
