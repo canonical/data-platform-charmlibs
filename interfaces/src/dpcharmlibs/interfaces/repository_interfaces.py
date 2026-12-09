@@ -86,6 +86,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         relation_id: int,
         model: type[TCommon],
         component: Unit | Application | None = None,
+        context: dict[str, str] | None = None,
     ) -> TCommon: ...
 
     @overload
@@ -94,6 +95,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         relation_id: int,
         model: type[TCommonBis],
         component: Unit | Application | None = None,
+        context: dict[str, str] | None = None,
     ) -> TCommonBis: ...
 
     @overload
@@ -102,6 +104,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         relation_id: int,
         model: TypeAdapter[TCommonBis],
         component: Unit | Application | None = None,
+        context: dict[str, str] | None = None,
     ) -> TCommonBis: ...
 
     @overload
@@ -110,6 +113,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         relation_id: int,
         model: None = None,
         component: Unit | Application | None = None,
+        context: dict[str, str] | None = None,
     ) -> TCommon: ...
 
     def build_model(
@@ -121,6 +125,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         | TypeAdapter[TCommon]
         | None = None,
         component: Unit | Application | None = None,
+        context: dict[str, str] | None = None,
     ) -> TCommon | TCommonBis:
         """Builds a model using the repository for that relation."""
         model = model or self.model  # First the provided model (allows for specialisation)
@@ -130,7 +135,7 @@ class RepositoryInterface(Generic[TRepository, TCommon]):
         relation = self._model.get_relation(self.relation_name, relation_id)
         if not relation:
             raise ValueError('Missing relation.')
-        return build_model(self.repository_type(self._model, relation, component), model)
+        return build_model(self.repository_type(self._model, relation, component), model, context=context)
 
     def write_model(self, relation_id: int, model: BaseModel, context: dict[str, str] | None = None):
         """Writes the model using the repository."""
@@ -193,6 +198,7 @@ class OpsOtherPeerUnitRepositoryInterface(RepositoryInterface[OpsOtherPeerUnitRe
 def build_model(
     repository: AbstractRepository,
     model: type[TCommon] | TypeAdapter[TCommon] | type[TCommonBis] | TypeAdapter[TCommonBis],
+    context: dict[str, str] | None = None,
 ) -> TCommon | TCommonBis:
     """Builds a common model using the provided repository and provided model structure."""
     data = repository.get_data() or {}
@@ -232,10 +238,13 @@ def build_model(
                 logger.warning('Could not decrypt sensitive field in cross-model relation')
 
     # Beware this means all fields should have a default value here.
+    validation_context: dict[str, str | AbstractRepository] = {'repository': repository}
+    if context:
+        validation_context |= context
     if isinstance(model, TypeAdapter):
-        return model.validate_python(data, context={'repository': repository})
+        return model.validate_python(data, context=validation_context)
 
-    return model.model_validate(data, context={'repository': repository})
+    return model.model_validate(data, context=validation_context)
 
 
 def write_model(repository: AbstractRepository, model: BaseModel, context: dict[str, str] | None = None):

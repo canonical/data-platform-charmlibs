@@ -547,7 +547,7 @@ class ResourceProviderEventHandler(EventHandlers, Generic[TRequirerCommonModel])
 
         # V0, just fire the event.
         if version == 'v0':
-            request = build_model(repository, RequirerDataContractV0)
+            request = build_model(repository, RequirerDataContractV0, context={'version': 'v0'})
         # V1, find the corresponding request.
         else:
             request_model = build_model(repository, RequirerDataContractV1[self.request_model])
@@ -582,7 +582,7 @@ class ResourceProviderEventHandler(EventHandlers, Generic[TRequirerCommonModel])
 
         version = repository.get_field('version') or 'v0'
         if version == 'v0':
-            request_model = build_model(repository, RequirerDataContractV0)
+            request_model = build_model(repository, RequirerDataContractV0, context={'version': 'v0'})
             old_name = request_model.original_field
             request_model.request_id = None  # For safety, let's ensure that we don't have a model.
             self._handle_event(event, repository, request_model)
@@ -722,7 +722,7 @@ class ResourceProviderEventHandler(EventHandlers, Generic[TRequirerCommonModel])
 
         version = repository.get_field('version') or 'v0'
         if version == 'v0':
-            request_model = build_model(repository, RequirerDataContractV0)
+            request_model = build_model(repository, RequirerDataContractV0, context={'version': 'v0'})
             request_model.request_id = None  # For safety, let's ensure that we don't have a model.
             return [request_model]
         request_model = build_model(repository, RequirerDataContractV1[self.request_model])
@@ -737,7 +737,7 @@ class ResourceProviderEventHandler(EventHandlers, Generic[TRequirerCommonModel])
         version = repository.get_field('version') or 'v0'
         if version == 'v0':
             # Ensure the request_id is None
-            return [self.interface.build_model(relation.id, DataContractV0)]
+            return [self.interface.build_model(relation.id, DataContractV0, context={'version': 'v0'})]
 
         return self.interface.build_model(relation.id, DataContractV1[model]).requests
 

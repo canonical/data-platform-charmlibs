@@ -383,6 +383,65 @@ class DataProvidesBaseTests(ABC):
             'entity-password': 'test-password',
         }
 
+    def test_v0_response_secret_labels_are_stable_across_read_write(self):
+        """Ensure secret labels are not updated between read and write operations.
+
+        For v0 relations, reading the responses must use the same (unhashed) secret label as
+        writing them. Otherwise, every read/write cycle relabels secrets back and forth, which
+        can cause `SecretNotFoundError` on the following write.
+        """
+        # v0 requirer: no 'version' field in the databag.
+        self.harness.update_relation_data(self.rel_id, 'application', {self.DATABASE_FIELD: DATABASE})
+
+        relation = self.harness.model.get_relation(self.relation_name, self.rel_id)
+
+        # Provider sets a response with TLS on: this creates the user and tls secrets.
+        self.harness.charm.provider.set_response(
+            self.rel_id,
+            ResourceProviderModel(
+                resource=DATABASE,
+                username='user',
+                password='pass',
+                tls=True,  # pyright: ignore[reportCallIssue]
+                tls_ca='ca-data-initial',  # pyright: ignore[reportCallIssue]
+            ),
+        )
+
+        databag = self.harness.get_relation_data(self.rel_id, self.app_name)
+        tls_uri = databag['secret-tls']
+        user_uri = databag['secret-user']
+
+        expected_tls_label = f'{self.relation_name}.{self.rel_id}.tls.secret'
+        expected_user_label = f'{self.relation_name}.{self.rel_id}.user.secret'
+
+        def labels() -> tuple[str | None, str | None]:
+            return (
+                self.harness.charm.model.get_secret(id=tls_uri).get_info().label,
+                self.harness.charm.model.get_secret(id=user_uri).get_info().label,
+            )
+
+        assert labels() == (expected_tls_label, expected_user_label)
+
+        # Toggle TLS several times, each time reading the current responses first
+        # (as the charm does on peer-relation-changed) and then writing new ones.
+        for index in range(4):
+            # Reading the responses must not relabel the secrets.
+            self.harness.charm.provider.responses(relation, ResourceProviderModel)
+            assert labels() == (expected_tls_label, expected_user_label)
+
+            # Writing the (toggled) responses must succeed and keep the labels stable.
+            self.harness.charm.provider.set_response(
+                self.rel_id,
+                ResourceProviderModel(
+                    resource=DATABASE,
+                    username='user',
+                    password='pass',
+                    tls=bool(index % 2),  # pyright: ignore[reportCallIssue]
+                    tls_ca=f'ca-data-{index}',  # pyright: ignore[reportCallIssue]
+                ),
+            )
+            assert labels() == (expected_tls_label, expected_user_label)
+
 
 class TestDatabaseProvides(DataProvidesBaseTests, unittest.TestCase):
     metadata = DATABASE_METADATA

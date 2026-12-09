@@ -1,3 +1,7 @@
+# 1.2.3 - 9 December 2026
+
+* Bugfix: For v0 relations, read and write now use the same (unhashed) secret label and avoids `SecretNotFoundError`
+
 # 1.2.2 - 22 September 2026
 
 * Bugfix: Writing `None` or an empty string now deletes the field, matching Juju and ops behavior
